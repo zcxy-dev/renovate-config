@@ -11,7 +11,7 @@ This repository is public: keep the names of private repositories, hosts and peo
 
 ## Validate
 
-Run the `run:` line of `.github/workflows/validate.yml` from the repository root.
+Run the `renovate-config-validator` step of `.github/workflows/validate.yml` from the repository root, plus `betterleaks`, `actionlint` and `zizmor` when changing workflows.
 
 ## Release and rollback
 
