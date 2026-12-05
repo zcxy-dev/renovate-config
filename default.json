@@ -88,6 +88,11 @@
       "description": "Next.js and OpenNext in one pull request",
       "matchSourceUrls": ["https://github.com/vercel/next.js", "https://github.com/opennextjs/**"],
       "groupName": "Next.js"
+    },
+    {
+      "description": "oxfmt in its own pull request: a new version can change formatting and fail the format check until the tree is reformatted, so it does not hold up the npm non-major group",
+      "matchPackageNames": ["oxfmt"],
+      "groupName": "oxfmt"
     }
   ]
 }
