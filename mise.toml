@@ -1,0 +1,6 @@
+# The linters .github/workflows/validate.yml installs via jdx/mise-action, so local runs and CI use
+# the same versions and Renovate updates them: the secret scanner and the GitHub Actions linters.
+[tools]
+betterleaks = "1.10.1"
+actionlint = "1.7.12"
+zizmor = "1.32.0"

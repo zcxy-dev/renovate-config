@@ -1,16 +1,79 @@
 name: validate
+
 on:
   pull_request:
   push:
     branches: [main]
-permissions:
-  contents: read
+
+permissions: {}
+
+# A new push to a pull request replaces its older run; runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: npx --yes --package renovate@44.199.2 -- renovate-config-validator --strict --no-global default.json .github/renovate.json
+          # betterleaks scans, and the range step diffs, the commits since the base.
+          fetch-depth: 0
+      # The commits this run adds, since the pull request's base or the push's previous head
+      # (empty when unknown, which scans the whole history and runs workflow linters).
+      - id: range
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=
+          if [ "$EVENT" = pull_request ]; then
+            base="$(git merge-base "$PR_BASE" HEAD 2>/dev/null || true)"
+          elif [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            base="$BEFORE"
+          fi
+          range="${base:+$base..HEAD}"
+          echo "range=$range" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = push ] || [ -z "$base" ] || [ -n "$(git diff --name-only --no-renames "$base" HEAD -- .github/ mise.toml)" ]; then
+            echo workflows=true >> "$GITHUB_OUTPUT"
+          fi
+      # The linters at the versions mise.toml pins, which local runs use too.
+      - id: tools
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        env:
+          MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+        with:
+          install_args: betterleaks actionlint zizmor
+          # Only main saves caches; pull requests restore them.
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
+      # Each check runs even when one before it failed, so a run reports every failure at once.
+      - name: renovate-config-validator
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: npx --yes --package renovate@44.199.2 -- renovate-config-validator --strict --no-global default.json .github/renovate.json
+      - name: betterleaks
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+        run: |
+          echo "Scanned: ${RANGE:-the whole history}" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$RANGE" ]; then
+            betterleaks git --redact --no-banner --log-opts="$RANGE" .
+          else
+            betterleaks git --redact --no-banner .
+          fi
+      - name: actionlint
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' && steps.range.outputs.workflows == 'true' }}
+        run: actionlint
+      # Informational findings do not fail the run.
+      - name: zizmor
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' && steps.range.outputs.workflows == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor --format github --min-severity low .github/
