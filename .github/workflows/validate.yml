@@ -50,13 +50,26 @@ jobs:
         env:
           MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
         with:
-          install_args: betterleaks actionlint zizmor
+          install_args: ${{ steps.range.outputs.workflows == 'true' && 'betterleaks actionlint zizmor' || 'betterleaks' }}
           # Only main saves caches; pull requests restore them.
           cache_save: ${{ github.ref == 'refs/heads/main' }}
+      # Cache the npx package download so renovate-config-validator avoids cold-downloading Renovate;
+      # only main saves caches, pull requests restore them.
+      - id: restore-npm
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npx-renovate-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/validate.yml') }}
       # Each check runs even when one before it failed, so a run reports every failure at once.
       - name: renovate-config-validator
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: npx --yes --package renovate@44.199.2 -- renovate-config-validator --strict --no-global default.json .github/renovate.json
+      - if: ${{ success() && github.ref == 'refs/heads/main' && steps.restore-npm.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npx-renovate-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/validate.yml') }}
       - name: betterleaks
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         env:
