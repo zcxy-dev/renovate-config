@@ -12,4 +12,6 @@ Merging to `main` is the release: every extending repository picks up a `default
 
 ## Finish line
 
-Done is the `validate` check green and the PR merged. For a `default.json` change, check immediately for any open "Action Required: Fix Renovate Configuration" issues across extending repositories (`gh search issues --owner zcxy-dev --state open "Fix Renovate Configuration"`) instead of waiting for the next scheduled Renovate run.
+Run the pinned strict validator from `.github/workflows/validate.yml` on both configuration files. For workflow or tool changes, also run `actionlint` with ShellCheck on PATH and `zizmor --offline --min-severity low .github/`.
+
+Require a green `validate` check. Workflow changes await the owner's merge. For a `default.json` change, check immediately for any open "Action Required: Fix Renovate Configuration" issues across extending repositories (`gh search issues --owner zcxy-dev --state open "Fix Renovate Configuration"`) instead of waiting for the next scheduled Renovate run.
