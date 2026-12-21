@@ -53,6 +53,12 @@ jobs:
           install_args: ${{ steps.range.outputs.workflows == 'true' && 'betterleaks actionlint shellcheck zizmor' || 'betterleaks' }}
           # Only main saves caches; pull requests restore them.
           cache_save: ${{ github.ref == 'refs/heads/main' }}
+      - id: node
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '^24.11.0'
+          package-manager-cache: false
       # Cache the npx package download so renovate-config-validator avoids cold-downloading Renovate;
       # only main saves caches, pull requests restore them.
       - id: restore-npm
@@ -64,7 +70,7 @@ jobs:
           restore-keys: npm-content-renovate-${{ runner.os }}-${{ runner.arch }}-
       # Each check runs even when one before it failed, so a run reports every failure at once.
       - name: renovate-config-validator
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
         run: npx --yes --package renovate@44.199.2 -- renovate-config-validator --strict --no-global default.json .github/renovate.json
       - if: ${{ success() && github.ref == 'refs/heads/main' && steps.restore-npm.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

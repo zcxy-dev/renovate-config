@@ -8,7 +8,7 @@ It is public so Renovate can read it from any repository, whatever that reposito
 
 Renovate updates every extending repository's dependencies; Dependabot only raises alerts.
 
-- **Base.** `config:best-practices`: every action and Docker image pinned to a digest, development dependencies pinned to exact versions, lock files refreshed weekly (Monday before 04:00), and a pull request when Renovate retires a config option. Commits use semantic messages with the scope `deps`. Pull requests get no labels.
+- **Base.** `config:best-practices` pins GitHub Actions and reusable workflows to commit SHAs. It pins Docker images by digest except for images managed by `argocd`, `devcontainer`, `helmv3` or `pyenv`. It also pins development dependencies to exact versions, refreshes lock files weekly (Monday before 04:00) and opens a pull request when Renovate retires a config option. Commits use semantic messages with the scope `deps`. Pull requests get no labels.
 - **Dependency Dashboard.** Each repository has a "Dependency Dashboard" issue listing pending, waiting and failed updates; ticking an update there opens it at once.
 - **Schedule.** Routine updates open Mondays 00:00–03:59 Asia/Taipei. Allow two open update PRs per repository (`prConcurrentLimit: 2`) with no hourly cap. This limits repeat CI runs while leaving room for a second update if one needs review. Security updates can open at any time.
 - **Up-to-date branches.** Renovate brings a branch up to date when the base advances (`rebaseWhen: behind-base-branch`). This lets required checks run against the new base before auto-merge. Existing PRs can be refreshed outside the creation window.
@@ -21,4 +21,10 @@ Renovate updates every extending repository's dependencies; Dependabot only rais
 
 ## Using it in a repository
 
-`.github/renovate.json` is `{"extends": ["github>zcxy-dev/renovate-config"]}`, plus only the repository's own additions, each with its reason: an update group its checks do not cover, which waits for review, or a manager the base does not set up right for it (requirements files compiled with hashes by `uv pip compile` need the `pip-compile` manager, with `pip_requirements` off for them). Validate it with the validator version `.github/workflows/validate.yml` pins: `npx --yes --package renovate@<version> -- renovate-config-validator --strict --no-global .github/renovate.json`.
+`.github/renovate.json` is `{"extends": ["github>zcxy-dev/renovate-config"]}`, plus only the repository's own additions, each with its reason: an update group its checks do not cover, which waits for review, or a manager the base does not set up right for it (requirements files compiled with hashes by `uv pip compile` need the `pip-compile` manager, with `pip_requirements` off for them).
+
+To validate locally, use Node.js `^24.11.0` and replace `<version>` with the Renovate version pinned in [the validation workflow](.github/workflows/validate.yml).
+
+```sh
+npx --yes --package "renovate@<version>" -- renovate-config-validator --strict --no-global .github/renovate.json
+```
